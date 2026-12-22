@@ -1,0 +1,119 @@
+flowchart TB
+    %% ==========================================
+    %% ACTORS
+    %% ==========================================
+
+    subgraph Actors["External Actors"]
+        User["User"]
+        Bank["Bank / Payment Provider"]
+    end
+
+    %% ==========================================
+    %% CLIENT APPLICATIONS
+    %% ==========================================
+
+    subgraph Channels["Client Applications"]
+        Web["Web Application"]
+        Mobile["Mobile Application"]
+    end
+
+    %% ==========================================
+    %% MICROSERVICES
+    %% ==========================================
+
+    subgraph Platform["Distributed Microservices Platform"]
+
+        subgraph ProductContext["Product Bounded Context"]
+            ProductAPI["Product Service<br/>Java / Spring Boot"]
+            ProductDB[("PostgreSQL<br/>Products")]
+            ProductAPI --> ProductDB
+        end
+
+        subgraph CustomerContext["Customer Bounded Context"]
+            CustomerAPI["Customer Service<br/>Java / Spring Boot"]
+            CustomerDB[("PostgreSQL<br/>Customers")]
+            CustomerAPI --> CustomerDB
+        end
+
+        subgraph OrderContext["Order Bounded Context"]
+            OrderAPI["Order Service<br/>Java / Spring Boot"]
+            OrderDB[("PostgreSQL<br/>Orders")]
+            OrderAPI --> OrderDB
+        end
+
+        subgraph BillingContext["Billing Bounded Context"]
+            BillingAPI["Billing Service<br/>Java / Spring Boot"]
+            BillingDB[("PostgreSQL<br/>Invoices")]
+            BillingAPI --> BillingDB
+        end
+
+        subgraph LogisticsContext["Logistics Bounded Context"]
+            LogisticsAPI["Logistics Service<br/>Java / Spring Boot"]
+            LogisticsDB[("PostgreSQL<br/>Shipments")]
+            LogisticsAPI --> LogisticsDB
+        end
+
+        %% ======================================
+        %% KAFKA EVENT STREAMING
+        %% ======================================
+
+        subgraph Kafka["Apache Kafka Event Streaming"]
+            PaidTopic["Topic: orders.paid"]
+            InvoicedTopic["Topic: orders.invoiced"]
+            ShippedTopic["Topic: orders.shipped"]
+        end
+
+    end
+
+    %% ==========================================
+    %% USER INTERACTIONS
+    %% ==========================================
+
+    User --> Web
+    User --> Mobile
+
+    Web -->|"HTTPS / REST"| ProductAPI
+    Web -->|"HTTPS / REST"| CustomerAPI
+    Web -->|"1. Create Order"| OrderAPI
+
+    Mobile -->|"HTTPS / REST"| ProductAPI
+    Mobile -->|"HTTPS / REST"| CustomerAPI
+    Mobile -->|"1. Create Order"| OrderAPI
+
+    %% ==========================================
+    %% PAYMENT PROCESSING
+    %% ==========================================
+
+    OrderAPI -->|"2. Send Payment Transaction"| Bank
+    Bank -->|"3. Payment Status Callback"| OrderAPI
+
+    %% ==========================================
+    %% EVENT-DRIVEN WORKFLOW
+    %% ==========================================
+
+    OrderAPI -->|"4. Publish OrderPaid"| PaidTopic
+
+    PaidTopic -->|"5. Consume OrderPaid"| BillingAPI
+
+    BillingAPI -->|"6. Publish OrderInvoiced"| InvoicedTopic
+
+    InvoicedTopic -->|"7. Consume OrderInvoiced"| OrderAPI
+    InvoicedTopic -->|"7. Consume OrderInvoiced"| LogisticsAPI
+
+    LogisticsAPI -->|"8. Publish OrderShipped"| ShippedTopic
+
+    ShippedTopic -->|"Consume OrderShipped"| OrderAPI
+
+    %% ==========================================
+    %% STYLING
+    %% ==========================================
+
+    classDef service fill:#D6EAF8,stroke:#2471A3,stroke-width:2px,color:#17202A
+    classDef database fill:#D5F5E3,stroke:#239B56,stroke-width:2px,color:#17202A
+    classDef event fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px,color:#17202A
+    classDef external fill:#FADBD8,stroke:#C0392B,stroke-width:2px,color:#17202A
+
+    class ProductAPI,CustomerAPI,OrderAPI,BillingAPI,LogisticsAPI service
+    class ProductDB,CustomerDB,OrderDB,BillingDB,LogisticsDB database
+    class PaidTopic,InvoicedTopic,ShippedTopic event
+    class Bank external
